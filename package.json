@@ -2,12 +2,16 @@
  	"name": "trpg-dice-roller",
 	"version": "2.0.1",
 	"description": "A package to roll dice like 〇d△ / 〇d△などのダイスを振れるパッケージ",
-	"main": "index.js",
-	"types": "index.ts",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/noir-chat-9661/trpg-dice-roller.git"
+	},
 	"scripts": {
 		"build": "tsc",
-		"prepare": "npm run build",
-		"test": "ts-node test.ts"
+		"prepare": "yarn build",
+		"test": "ts-node src/test.ts"
 	},
 	"dependencies": {
 		"typescript": "^4.9.4"
