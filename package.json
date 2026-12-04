@@ -8,10 +8,13 @@
 		"type": "git",
 		"url": "https://github.com/noir-chat-9661/trpg-dice-roller.git"
 	},
+	"files": [
+		"dist"
+	],
 	"scripts": {
 		"build": "tsc",
-		"prepare": "yarn build",
-		"test": "ts-node src/test.ts"
+		"prepare": "tsc",
+		"test": "node --experimental-strip-types src/test.ts"
 	},
 	"dependencies": {
 		"typescript": "^4.9.4"
