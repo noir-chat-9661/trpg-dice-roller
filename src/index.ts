@@ -134,61 +134,97 @@ function expandDiceNotation(expression: string): {
 
 function evaluateExpression(expression: string): number {
 	try {
-		const cleanExpr = expression.replace(/√/g, "").replace(/\s/g, "");
-		if (/[a-zA-Z]/.test(cleanExpr)) {
+		const input = expression.replace(/\s+/g, "");
+		if (input.length === 0) {
+			throw new Error("Empty expression");
+		}
+		if (/[a-zA-Z]/.test(input)) {
 			throw new Error("Invalid characters in expression");
 		}
 
-		let processedExpr = expression.replace(/\s/g, "");
+		let pos = 0;
 
-		processedExpr = processedExpr.replace(/√\(([^)]+)\)/g, "Math.sqrt($1)");
-		processedExpr = processedExpr.replace(/√(\d+)/g, "Math.sqrt($1)");
+		const parseExpr = (): number => {
+			let value = parseTerm();
+			while (pos < input.length && (input[pos] === "+" || input[pos] === "-")) {
+				const op = input[pos++];
+				const right = parseTerm();
+				value = op === "+" ? value + right : value - right;
+			}
+			return value;
+		};
 
-		let changed = true;
-		while (changed) {
-			const before = processedExpr;
-			processedExpr = processedExpr.replace(
-				/(\([^()]+\))\*\*(\([^()]+\))/g,
-				"Math.pow($1,$2)"
-			);
-			processedExpr = processedExpr.replace(
-				/(\([^()]+\))\*\*(\d+\.?\d*)/g,
-				"Math.pow($1,$2)"
-			);
-			processedExpr = processedExpr.replace(
-				/(\d+\.?\d*)\*\*(\([^()]+\))/g,
-				"Math.pow($1,$2)"
-			);
-			processedExpr = processedExpr.replace(
-				/(\d+\.?\d*)\*\*(\d+\.?\d*)/g,
-				"Math.pow($1,$2)"
-			);
-			changed = before !== processedExpr;
+		const parseTerm = (): number => {
+			let value = parseUnary();
+			while (pos < input.length) {
+				if (input[pos] === "*" && input[pos + 1] !== "*") {
+					pos++;
+					value *= parseUnary();
+				} else if (input[pos] === "/") {
+					pos++;
+					value /= parseUnary();
+				} else {
+					break;
+				}
+			}
+			return value;
+		};
+
+		const parseUnary = (): number => {
+			if (input[pos] === "+") {
+				pos++;
+				return parseUnary();
+			}
+			if (input[pos] === "-") {
+				pos++;
+				return -parseUnary();
+			}
+			return parsePower();
+		};
+
+		const parsePower = (): number => {
+			const base = parseSqrt();
+			if (input.startsWith("**", pos)) {
+				pos += 2;
+				return Math.pow(base, parseUnary());
+			}
+			if (input[pos] === "^") {
+				pos += 1;
+				return Math.pow(base, parseUnary());
+			}
+			return base;
+		};
+
+		const parseSqrt = (): number => {
+			if (input[pos] === "√") {
+				pos++;
+				return Math.sqrt(parseSqrt());
+			}
+			return parsePrimary();
+		};
+
+		const parsePrimary = (): number => {
+			if (input[pos] === "(") {
+				pos++;
+				const value = parseExpr();
+				if (input[pos] !== ")") {
+					throw new Error("Mismatched parentheses");
+				}
+				pos++;
+				return value;
+			}
+			const match = input.slice(pos).match(/^(?:\d+\.?\d*|\.\d+)/);
+			if (!match) {
+				throw new Error(`Unexpected token at position ${pos}`);
+			}
+			pos += match[0].length;
+			return Number(match[0]);
+		};
+
+		const result = parseExpr();
+		if (pos !== input.length) {
+			throw new Error(`Unexpected token at position ${pos}`);
 		}
-
-		changed = true;
-		while (changed) {
-			const before = processedExpr;
-			processedExpr = processedExpr.replace(
-				/(\([^()]+\))\^(\([^()]+\))/g,
-				"Math.pow($1,$2)"
-			);
-			processedExpr = processedExpr.replace(
-				/(\([^()]+\))\^(\d+\.?\d*)/g,
-				"Math.pow($1,$2)"
-			);
-			processedExpr = processedExpr.replace(
-				/(\d+\.?\d*)\^(\([^()]+\))/g,
-				"Math.pow($1,$2)"
-			);
-			processedExpr = processedExpr.replace(
-				/(\d+\.?\d*)\^(\d+\.?\d*)/g,
-				"Math.pow($1,$2)"
-			);
-			changed = before !== processedExpr;
-		}
-
-		const result = new Function("return " + processedExpr)();
 
 		if (isNaN(result) || !isFinite(result)) {
 			throw new Error("Invalid mathematical result (NaN or Infinite)");
